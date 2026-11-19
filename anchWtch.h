@@ -42,6 +42,28 @@ class setWatchBtn :	public iconButton {
 // anchParam
 // **********************************************************************
 
+/*
+Anchor wtch wants : Location & total radius
+Location can be set by : Current GPS location or Picked from list or Set by user.
+Total raduis can be set by : Calcualtioin (Radius + margin) or Set by user.
+Raduis can be set by : Calcualtion (Depth, Rode) or Set by user.
+Depth can be set by : Depth sounder or Set by user.
+Rode can be set by : Calcualtion (Depth * ratio) or Picked from list or set by user.
+Ratio can be set by : Saved parameter or Set by user(Temp or Saved)
+Margin can be set by : Saved parameter or Set by user(Temp or saved)
+
+class anchWatchSetup {
+
+	public:
+				anchWatchSetup(globalPos* inLocation, float inRadius)[
+				~anchWatchSetup(void);
+				
+				gloablPos*	anchPos;
+				float			anchRadius;
+};
+
+*/
+
 
 enum paramChoice {
 	
