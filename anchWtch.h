@@ -38,34 +38,13 @@ class setWatchBtn :	public iconButton {
 	virtual	void	doAction(void);
 };
 
-// **********************************************************************
-// anchParam
-// **********************************************************************
 
-/*
-Anchor wtch wants : Location & total radius
-Location can be set by : Current GPS location or Picked from list or Set by user.
-Total raduis can be set by : Calcualtioin (Radius + margin) or Set by user.
-Raduis can be set by : Calcualtion (Depth, Rode) or Set by user.
-Depth can be set by : Depth sounder or Set by user.
-Rode can be set by : Calcualtion (Depth * ratio) or Picked from list or set by user.
-Ratio can be set by : Saved parameter or Set by user(Temp or Saved)
-Margin can be set by : Saved parameter or Set by user(Temp or saved)
-
-class anchWatchSetup {
-
-	public:
-				anchWatchSetup(globalPos* inLocation, float inRadius)[
-				~anchWatchSetup(void);
-				
-				gloablPos*	anchPos;
-				float			anchRadius;
-};
-
-*/
+// ***************************************************************************************
+// watchFieldAddOn
+// ***************************************************************************************
 
 
-enum paramChoice {
+enum paramType {
 	
 	noParam,
 	depthParam,
@@ -82,41 +61,72 @@ enum paramSource {
 	settings,
 	sensors,
 	calcualated,
-	setByUser
+	setByUser,
+	waypoint
 };
 
 
-class anchParam {
+paramSource baseSource(paramType inParam);
+
+
+class watchFieldAddOn {
 
 	public:
-				anchParam(paramChoice	ourType);
-	virtual	~anchParam(void);
+				watchFieldAddOn(void);
+	virtual	~watchFieldAddOn(void);
 	
-				void			setValue(float inValue,paramSource inSource);
-				paramChoice getType(void);
-				paramSource getSeouce(void);
+				void			setFrame(rectObj* inFrame);
+				void			setType(paramType inParam);
+				paramType	getType(void);
+				bool			checkSource(paramSource inSource);
+				void			setSource(paramSource inSource);
+				paramSource	getSource(void);
 				
-				float			ourParam;
-				paramChoice ourType;
-				paramSource ourSource;		
+				paramType	ourParamType;
+				paramSource ourSource;
+				rectObj*		ourFrame;
 };
+
+
 
 // **********************************************************************
 // watchField
 // **********************************************************************
 
 
-class watchField :	public valueField {
+class watchField :	public valueField,
+							public watchFieldAddOn {
 
 	public:
 				watchField(rect* inRect,valueType inType,const char* inMsg);
 	virtual	~watchField(void);
 	
-				void		seType(paramChoice inParam);
-	virtual	void		updateValue(const char* newValue);
+	virtual	void	doAction(void);
+	virtual	void	updateValue(const char* newValue);
 	
-				paramChoice	ourType;
+				rectObj*	ourFrame;
 };
+
+
+
+// **********************************************************************
+// watchEditDbox
+// **********************************************************************
+
+
+class watchEditDbox :	public valueEditDbox {
+
+	public:
+				watchEditDbox(watchField* inField,const char* alertMsg,screenTypes inType=sType240x320);
+	virtual	~watchEditDbox(void);
+	
+	virtual	void	handleCom(stdComs comID);	
+				void	doReset(void);
+				bool	getReset(void);
+				
+				bool	resetVal;
+};
+
 
 
 // **********************************************************************
@@ -131,24 +141,19 @@ class anchWtch :	public panel {
 	virtual	~anchWtch(void);
 	
 				watchField*	setupField(int inX,int inY,const char* labelTxt,const char* inMsg);
-	virtual	void			setup(void);		// Run once. do your setup here.
-	virtual	void			loop(void);			// Run over and over. Do stuff here.
-	virtual	void			drawSelf(void);	// If you want to draw your background, do it here.
-	virtual	void			closing(void);		// Need to save anything before closing shop? Do it here.
+	virtual	void			setup(void);				// Run once. do your setup here.
+	virtual	void			loop(void);					// Run over and over. Do stuff here.
+	virtual	void			drawSelf(void);			// If you want to draw your background, do it here.
+	virtual	void			closing(void);				// Need to save anything before closing shop? Do it here.
 				void			calculateItems(void);
 				
 				watchField*	depthFld;
 				watchField*	scopeFld;
-				watchField*	calcRodeFld;
+				watchField*	rodeFld;
 				watchField*	marginFld;
-				watchField*	calcRadiusFld;
+				watchField*	radiusFld;
 				watchField*	totalRadiusFld;
 				
-				float	depth;
-				float	calcRode;
-				float	calcRad;
-				float	calcTotal;
-	
 				setLocationBtn*	locationBtn;
 				setWatchBtn*		watchBtn;
 };

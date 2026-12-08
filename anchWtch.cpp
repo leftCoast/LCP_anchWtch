@@ -5,7 +5,7 @@
 #include <debug.h>
 
 #define ANCHOR_X	60
-#define ANCHOR_Y	16
+#define ANCHOR_Y	26
 
 
 #define FIELD_W			55
@@ -61,10 +61,19 @@
 #define WATCH_BTN_Y		378
 #define WATCH_BTN			"hook60g.bmp"
 
+#define CALC_COLOR		LC_GREEN
+#define SENS_COLOR		LC_BLUE
+#define WAYPOINT_COLOR	LC_RED
+#define PARAM_COLOR		LC_PINK
+#define USER_COLOR		LC_WHITE
 
-// **********************************************************************
+#define RESET_X			ERECT_X + ERECT_W + 20
+#define RESET_Y			ERECT_Y - 8
+
+
+// ***************************************************************************************
 // setLocationBtn
-// **********************************************************************
+// ***************************************************************************************
 
 
 setLocationBtn::setLocationBtn(int xLoc,int yLoc,const char* path)
@@ -78,9 +87,9 @@ void setLocationBtn::doAction(void) { ((anchWtch*)(ourPanel))->calculateItems();
 
 	
 	
-// **********************************************************************
+// ***************************************************************************************
 // setWatchBtn
-// **********************************************************************
+// ***************************************************************************************
 
 
 setWatchBtn::setWatchBtn(int xLoc,int yLoc,const char* path)
@@ -93,46 +102,193 @@ setWatchBtn::~setWatchBtn(void) {  }
 void setWatchBtn::doAction(void) { nextPanel = runWatchApp; }
 
 
-// **********************************************************************
+
+// ***************************************************************************************
+// watchFieldAddOn
+// ***************************************************************************************
+
+
+// In the world of defaults, what source is your base?
+paramSource baseSource(paramType inParam) {
+
+	switch(inParam) {
+		case depthParam	: return sensors;
+		case scopeParam	: return settings;
+		case rodeParam		: return calcualated;
+		case radiusParam	: return calcualated;
+		case marginParam	: return settings;
+		case swingParam	: return calcualated;
+		case noParam		: return setByUser;
+	}
+}
+
+
+				
+watchFieldAddOn::watchFieldAddOn(void) {
+
+	ourParamType	= noParam;
+	ourSource		= setByUser;
+	ourFrame			= NULL;
+}
+
+
+watchFieldAddOn::~watchFieldAddOn(void) { }
+
+	
+// We're going to use the frame color to show the source of this value. So we need a link
+// to our frame.
+void watchFieldAddOn::setFrame(rectObj* inFrame) { ourFrame = inFrame; }
+
+
+// We get our type of info. set here. Rode, depth etc.
+void watchFieldAddOn::setType(paramType inParam) { ourParamType = inParam; }
+
+
+// If someone wants to know what we are. They ask here.
+paramType watchFieldAddOn::getType(void) { return ourParamType; }
+
+
+// Given what kind of info. we are holding. Is this a valid source for it?
+bool watchFieldAddOn::checkSource(paramSource inSource) {
+
+	bool	result;
+	
+	result = false;
+	switch(ourParamType) {
+		case noParam		: break;
+		case depthParam	:
+				result = (inSource==sensors||inSource==setByUser);
+		break;		
+		case scopeParam	:
+			result = (inSource==settings||inSource==setByUser);
+		break;
+		case rodeParam		:
+			result = (inSource==calcualated||inSource==waypoint||inSource==setByUser);
+		break;
+		case radiusParam	:
+			result = (inSource==calcualated||inSource==setByUser);
+		break;
+		case marginParam	:
+			result = (inSource==settings||inSource==setByUser);
+		break;
+		case swingParam	:
+			result = (inSource==calcualated||inSource==setByUser);
+		break;
+	}
+	return result;
+}
+
+
+// Set the source we'll use to set our value. If applicable to our info. type.
+void watchFieldAddOn::setSource(paramSource inSource) {
+
+	if (checkSource(inSource) && ourFrame) {
+		ourSource = inSource;
+		switch(ourSource) {
+			case settings		: ourFrame->setColor(PARAM_COLOR);		break;
+			case sensors		: ourFrame->setColor(SENS_COLOR);		break;
+			case calcualated	: ourFrame->setColor(CALC_COLOR);		break;
+			case setByUser		: ourFrame->setColor(USER_COLOR);		break;
+			case waypoint		: ourFrame->setColor(WAYPOINT_COLOR);	break;
+		}
+	}	
+}
+
+
+// Want to know our source? Just ask.
+paramSource watchFieldAddOn::getSource(void) { return ourSource; }
+
+
+
+// ***************************************************************************************
 // watchField
-// **********************************************************************
+// ***************************************************************************************
 
 
 watchField::watchField(rect* inRect,valueType inType,const char* inMsg)
-	: valueField(inRect,inType,inMsg) { ourType = noParam; }
+	: valueField(inRect,inType,inMsg) {
+	
+	ourSource	= setByUser;	// Well, we need something in here.
+	ourFrame		= NULL;			// We don't dispose of this. The panel will do it.
+}
 	
 	
 watchField::~watchField(void) {  }
 
 
-void watchField::seType(paramChoice inParam) { ourType = inParam; }
+// Create and fire off the editing modal.	
+void watchField::doAction(void) {
 
-			
+	savedEventSet = ourPanel->getEventSet();						// Shut down the panel's events.
+	ourDbox = new watchEditDbox(this,ourMsg,sType320x480);	// Fire up the dialog box.
+}
+
+
+// We are asked to update a field. First we ask the dialog box if this is a reset. If so,
+// we reset the field to it's original source. Otherwise, we set the field to the typed in
+// new value, and the source to setByUser.
 void watchField::updateValue(const char* newValue) {
-
-	valueField::updateValue(newValue);
-	switch(ourType) {
-		case noParam		: 																		break;	// Nothing we can do.
-		case depthParam	: ((anchWtch*)ourPanel)->depth = atof(newValue);		break;
-		case scopeParam	: 
-			scopeValue = atof(newValue);
-			savePrefs();
-		break;
-		case rodeParam		: ((anchWtch*)ourPanel)->calcRode = atof(newValue);	break;
-		case radiusParam	: ((anchWtch*)ourPanel)->calcRad = atof(newValue);		break;
-		case marginParam	:
-			anchorMargin = atof(newValue);
-			savePrefs();
-		break;
-		case swingParam	: ((anchWtch*)ourPanel)->calcTotal = atof(newValue);	break;
+		
+	outln(newValue);
+	if (((watchEditDbox*)ourDbox)->getReset()) {
+		switch(ourParamType) {
+			case depthParam	: setSource(sensors);		break;	
+			case scopeParam	: setSource(calcualated);	break;
+			case rodeParam		: setSource(calcualated);	break; 
+			case radiusParam	: setSource(calcualated);	break;
+			case marginParam	: setSource(settings);		break;
+			case swingParam	: setSource(calcualated);	break;
+			case noParam		: return;
+		}
+	} else {
+		valueField::updateValue(newValue);
+		setSource(setByUser);
 	}
 	((anchWtch*)ourPanel)->calculateItems();
 }
 
 
-// **********************************************************************
+
+// ***************************************************************************************
+// watchEditDbox
+// ***************************************************************************************
+
+
+watchEditDbox::watchEditDbox(watchField* inField,const char* alertMsg,screenTypes inType)
+	: valueEditDbox(inField,alertMsg,inType) {
+	
+	stdComBtn*	resetBtn;
+	
+	resetVal = false;	
+	resetBtn = newStdBtn(RESET_X,RESET_Y,icon32,resetCmd,this);	// Grab a reset button.
+	if (resetBtn) {
+		addObj(resetBtn);
+	}
+}
+
+
+watchEditDbox::~watchEditDbox(void) {  }
+
+
+void 	watchEditDbox::handleCom(stdComs comID) {
+
+	if (comID==resetCmd) {
+		resetVal = true;
+	}
+	valueEditDbox::handleCom(comID);
+}
+
+
+void 	watchEditDbox::doReset(void) { resetVal = !resetVal; }
+
+
+bool 	watchEditDbox::getReset(void) { return resetVal; }		
+
+
+
+// ***************************************************************************************
 // anchWtch
-// **********************************************************************
+// ***************************************************************************************
 
 
 anchWtch::anchWtch(int newAppID)
@@ -163,6 +319,7 @@ watchField* anchWtch::setupField(int inX,int inY,const char* labelTxt,const char
 			valueLbl = new watchField(&frame,aNumber,inMsg);
 			if (valueLbl) {
 				ourTxtPallette.setTypeFace(valueLbl,smallValues);
+				valueLbl->setFrame(ourRectObj);
 				valueLbl->setEventSet(fullClick);
 				addObj(valueLbl);
 				return valueLbl;
@@ -193,33 +350,37 @@ void anchWtch::setup(void) {
 				
 	depthFld = setupField(DEPTH_X,DEPTH_Y,DEPTH_LBL,DEPTH_MSG);
 	if (depthFld) {
-		depthFld->seType(depthParam);
+		depthFld->setType(depthParam);
+		depthFld->setSource(sensors);
 	}
 
 	scopeFld = setupField(SCOPE_X,SCOPE_Y,SCOPE_LBL,SCOPE_MSG);
 	if (scopeFld) {
-		scopeFld->seType(scopeParam);
+		scopeFld->setType(scopeParam);
+		scopeFld->setSource(settings);
 	}
 	
-	calcRodeFld = setupField(CALC_RODE_X,CALC_RODE_Y,CALC_ROAD_LBL,CALC_ROAD_MSG);
-	if (calcRodeFld) {
-		calcRodeFld->seType(rodeParam);
+	rodeFld = setupField(CALC_RODE_X,CALC_RODE_Y,CALC_ROAD_LBL,CALC_ROAD_MSG);
+	if (rodeFld) {
+		rodeFld->setType(rodeParam);
+		rodeFld->setSource(calcualated);
 	}
-	calcRadiusFld = setupField(CALC_RAD_X,CALC_RAD_Y,CALC_RAD_LBL,CALC_RAD_MSG);
-	if (calcRadiusFld) {
-		calcRadiusFld->seType(radiusParam);
+	radiusFld = setupField(CALC_RAD_X,CALC_RAD_Y,CALC_RAD_LBL,CALC_RAD_MSG);
+	if (radiusFld) {
+		radiusFld->setType(radiusParam);
+		radiusFld->setSource(calcualated);
 	}
 	marginFld = setupField(MARGIN_X,MARGIN_Y,MARGIN_LBL,MARGIN_MSG);
 	if (marginFld) {
-		marginFld->seType(marginParam);
+		marginFld->setType(marginParam);
+		marginFld->setSource(settings);
 	}
 	totalRadiusFld = setupField(CALC_TOTAL_X,CALC_TOTAL_Y,CALC_TOTAL_LBL,CALC_TOTAL_MSG);
 	if (totalRadiusFld) {
-		totalRadiusFld->seType(swingParam);
+		totalRadiusFld->setType(swingParam);
+		totalRadiusFld->setSource(calcualated);
 	}
-	
-	calculateItems();
-	
+		
 	setFilePath(LOC_BTN);
 	locationBtn = new setLocationBtn(LOC_BTN_X,LOC_BTN_Y,mFilePath);
 	if (locationBtn) {
@@ -232,23 +393,61 @@ void anchWtch::setup(void) {
 		addObj(watchBtn);
 	}
 	
+	calculateItems();
 }
 
 
 void anchWtch::calculateItems(void) {
 
-	depth = ourNavigator->getDepth(); // Fathoms
+	float	depth;
+	float	localScope;
+	float	calcRode;
+	float	calcRad;
+	float localMargin;
+	float	calcTotal;
 	
-	calcRode = depth * scopeValue; // Fathoms
-	calcRad = sqrt(abs(pow(calcRode,2) - pow(depth,2)));	// Fathoms
-	calcRad = calcRad * 6;	// Feet
-	calcTotal = calcRad + anchorMargin; // Feet
+	if (depthFld->getSource()==sensors) {			// From the depth sounder?
+		depth = ourNavigator->getDepth();			// Fathoms.
+	} else {
+		depth = depthFld->getNumValue();
+	}
+	
+	if (scopeFld->getSource()==settings) {			// From our param settings?
+		localScope = scopeValue;						// Just a value.
+	} else {
+		localScope = scopeFld->getNumValue();
+	}
+	
+	if (rodeFld->getSource()==calcualated) {						// We calcualte this?
+		calcRode = depth * localScope;								// In fathoms.
+	} else {
+		calcRode = rodeFld->getNumValue();
+	}
+	
+	if (radiusFld->getSource()==calcualated) {					// We calcualte this?
+		calcRad = sqrt(abs(pow(calcRode,2) - pow(depth,2)));	// Fathoms, but..
+		calcRad = calcRad * 6;											// Feet.
+	} else {
+		calcRad = radiusFld->getNumValue();
+	}
+	
+	if (marginFld->getSource()==settings) {						// We look this up?
+		localMargin = anchorMargin;									// In feet.
+	} else {
+		localMargin = marginFld->getNumValue();
+	}
+	
+	if (totalRadiusFld->getSource()==calcualated) {				// We calcualte this. Really.
+		calcTotal = calcRad + localMargin;							// In feet.
+	} else {
+		calcTotal = totalRadiusFld->getNumValue();
+	}
 	
 	depthFld->setValue(depth);
-	scopeFld->setValue(scopeValue);
-	calcRodeFld->setValue(calcRode);
-	calcRadiusFld->setValue(calcRad);
-	marginFld->setValue(anchorMargin);
+	scopeFld->setValue(localScope);
+	rodeFld->setValue(calcRode);
+	radiusFld->setValue(calcRad);
+	marginFld->setValue(localMargin);
 	totalRadiusFld->setValue(calcTotal);
 }
 	
