@@ -53,13 +53,14 @@
 #define START_WCH_X		130
 #define START_WCH_Y		378
 
-#define LOC_BTN_X			37
-#define LOC_BTN_Y			100
-#define LOC_BTN			"selct60y.bmp"
+#define LOC_BTN_X			50
+#define LOC_BTN_Y			124
+#define LOC_BTN			"mrkBt32.bmp"
+
 
 #define WATCH_BTN_X		130
-#define WATCH_BTN_Y		378
-#define WATCH_BTN			"hook60g.bmp"
+#define WATCH_BTN_Y		395
+#define WATCH_BTN			"hook60b.bmp"
 
 #define CALC_COLOR		LC_GREEN
 #define SENS_COLOR		LC_BLUE
@@ -71,13 +72,34 @@
 #define RESET_Y			ERECT_Y - 8
 
 
+
+// ***************************************************************************************
+// tinyLatLon
+// ***************************************************************************************
+
+
+tinyLatLon::tinyLatLon(int inX,int inY)
+	: GPSLatLon(inX,inY) { setup(); }
+
+
+tinyLatLon::~tinyLatLon(void) {  }
+
+
+void tinyLatLon::setup(void) {
+
+	ourTxtPallette.setTypeFace(latLabel,tinyLabel);	//
+	ourTxtPallette.setTypeFace(lonLabel,tinyLabel);	//
+}
+
+
+
 // ***************************************************************************************
 // setLocationBtn
 // ***************************************************************************************
 
 
 setLocationBtn::setLocationBtn(int xLoc,int yLoc,const char* path)
-	: iconButton(xLoc,yLoc,path,60) {  }
+	: iconButton(xLoc,yLoc,path,32) {  }
 	
 	
 setLocationBtn::~setLocationBtn(void) {  }
@@ -334,6 +356,7 @@ void anchWtch::setup(void) {
 	
 	rect			frame;
 	fontLabel*	aLbl;
+	label*		itemlabel;
 	
 	frame.setRect(ANCHOR_X,ANCHOR_Y,200,30);
 	aLbl = new fontLabel(&frame);
@@ -385,6 +408,22 @@ void anchWtch::setup(void) {
 	locationBtn = new setLocationBtn(LOC_BTN_X,LOC_BTN_Y,mFilePath);
 	if (locationBtn) {
 		addObj(locationBtn);
+	}
+	frame.setRect(locationBtn);
+	frame.insetRect(-4);
+	frame.insetRect(4);
+	locationFrame = new rectObj(&frame);
+	if (locationFrame) {
+		locationFrame->setColor(&blue);
+		addObj(locationFrame);
+	}
+	frame.x = frame.x - 8;
+	frame.y = frame.y + 36;
+	frame.width = frame.width + 16;
+	itemlabel = new label(&frame,"Location");
+	if (itemlabel) {
+		itemlabel->setColors(&darkYellow);
+		addObj(itemlabel);
 	}
 	
 	setFilePath(WATCH_BTN);

@@ -7,10 +7,25 @@
 #include <dispTools.h>
 #include <navPrefs.h>
 
+// ***************************************************************************************
+// tinyLatLon
+// ***************************************************************************************
 
-// **********************************************************************
+
+class tinyLatLon :	public GPSLatLon {
+
+	public:
+				tinyLatLon(int inX,int inY);
+	virtual	~tinyLatLon(void);
+	
+	virtual	void	setup(void);
+};
+
+
+
+// ***************************************************************************************
 // setLocationBtn
-// **********************************************************************
+// ***************************************************************************************
 
 
 class setLocationBtn :	public iconButton {
@@ -24,9 +39,9 @@ class setLocationBtn :	public iconButton {
 	
 	
 	
-// **********************************************************************
+// ***************************************************************************************
 // setWatchBtn
-// **********************************************************************
+// ***************************************************************************************
 
 
 class setWatchBtn :	public iconButton {
@@ -147,14 +162,14 @@ class anchWtch :	public panel {
 	virtual	void			closing(void);				// Need to save anything before closing shop? Do it here.
 				void			calculateItems(void);
 				
-				watchField*	depthFld;
-				watchField*	scopeFld;
-				watchField*	rodeFld;
-				watchField*	marginFld;
-				watchField*	radiusFld;
-				watchField*	totalRadiusFld;
-				
+				watchField*			depthFld;
+				watchField*			scopeFld;
+				watchField*			rodeFld;
+				watchField*			marginFld;
+				watchField*			radiusFld;
+				watchField*			totalRadiusFld;
 				setLocationBtn*	locationBtn;
+				rectObj*				locationFrame;
 				setWatchBtn*		watchBtn;
 };
 				
