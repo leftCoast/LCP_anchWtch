@@ -53,9 +53,12 @@
 #define START_WCH_X		130
 #define START_WCH_Y		378
 
-#define LOC_BTN_X			50
-#define LOC_BTN_Y			124
+#define LOC_BTN_X			51
+#define LOC_BTN_Y			123
 #define LOC_BTN			"mrkBt32.bmp"
+
+#define NO_MARK_MSG		"Select a navigation mark first."
+#define LOC_BTN_MSG		"Choose whether to use current location. Or current navigation mark."
 
 
 #define WATCH_BTN_X		130
@@ -74,76 +77,8 @@
 
 
 // ***************************************************************************************
-// tinyLatLon
+// watchFieldAddOn - The bits that control source and colors for sourced data items. 
 // ***************************************************************************************
-
-
-tinyLatLon::tinyLatLon(int inX,int inY)
-	: GPSLatLon(inX,inY) { setup(); }
-
-
-tinyLatLon::~tinyLatLon(void) {  }
-
-
-void tinyLatLon::setup(void) {
-
-	ourTxtPallette.setTypeFace(latLabel,tinyLabel);	//
-	ourTxtPallette.setTypeFace(lonLabel,tinyLabel);	//
-}
-
-
-
-// ***************************************************************************************
-// setLocationBtn
-// ***************************************************************************************
-
-
-setLocationBtn::setLocationBtn(int xLoc,int yLoc,const char* path)
-	: iconButton(xLoc,yLoc,path,32) {  }
-	
-	
-setLocationBtn::~setLocationBtn(void) {  }
-	
-	
-void setLocationBtn::doAction(void) { ((anchWtch*)(ourPanel))->calculateItems(); }
-
-	
-	
-// ***************************************************************************************
-// setWatchBtn
-// ***************************************************************************************
-
-
-setWatchBtn::setWatchBtn(int xLoc,int yLoc,const char* path)
-	: iconButton(xLoc,yLoc,path,60) {  }
-	
-	
-setWatchBtn::~setWatchBtn(void) {  }
-
-
-void setWatchBtn::doAction(void) { nextPanel = runWatchApp; }
-
-
-
-// ***************************************************************************************
-// watchFieldAddOn
-// ***************************************************************************************
-
-
-// In the world of defaults, what source is your base?
-paramSource baseSource(paramType inParam) {
-
-	switch(inParam) {
-		case depthParam	: return sensors;
-		case scopeParam	: return settings;
-		case rodeParam		: return calcualated;
-		case radiusParam	: return calcualated;
-		case marginParam	: return settings;
-		case swingParam	: return calcualated;
-		case noParam		: return setByUser;
-	}
-}
-
 
 				
 watchFieldAddOn::watchFieldAddOn(void) {
@@ -196,6 +131,9 @@ bool watchFieldAddOn::checkSource(paramSource inSource) {
 		case swingParam	:
 			result = (inSource==calcualated||inSource==setByUser);
 		break;
+		case locParam	:
+			result = (inSource==sensors||inSource==waypoint);
+		break;
 	}
 	return result;
 }
@@ -223,7 +161,168 @@ paramSource watchFieldAddOn::getSource(void) { return ourSource; }
 
 
 // ***************************************************************************************
-// watchField
+// locChoiceDbox - Holds the button that swaps the boolean of the choice.
+// ***************************************************************************************
+
+#define LOCCHD_X_TWEAK 20
+#define LOCCHD_Y_TWEAK 40
+
+
+locChoiceDbox::locChoiceDbox(const char* msg,listener* inListener)
+	: alertObj(msg,inListener,choiceAlert,true,true) {
+	
+	markMsg = NULL;																		// Let's do this first. So we don't forget.
+	
+	x = x - LOCCHD_X_TWEAK;																// We start by moving the alert box a bit.
+	y = y + LOCCHD_Y_TWEAK;																// In the y direction as well.
+	width = width + LOCCHD_X_TWEAK * 2;												// Take care of growing the width.
+	height = height + LOCCHD_Y_TWEAK;												// And height.
+	cancelBtn->x = cancelBtn->x + LOCCHD_X_TWEAK;								// Now we move the buttons over.
+	cancelBtn->y = cancelBtn->y + LOCCHD_Y_TWEAK;								// And down.
+	okBtn->x = okBtn->x + LOCCHD_X_TWEAK;											// Ok button gets same  treatment.
+	okBtn->y = okBtn->y + LOCCHD_Y_TWEAK;											// Slide it down.
+	theMsg->width = theMsg->width + LOCCHD_X_TWEAK * 2;						// Now make the message rectangle wider.
+	theMsg->height = theMsg->height + LOCCHD_Y_TWEAK;							// Taller too.
+	theMsg->calculate();																	// Repaginate the text for the bigger box.
+	
+	stdComBtn*	sortBtn = newStdBtn(10,okBtn->y,icon32,sortCmd,this);		// Create a standard button..
+	if (sortBtn) {																			// Got the button?
+		addObj(sortBtn);																	// Stick it to us.
+	}
+	useMark = false;																		// Thinking most will want to just drop it here.
+	markMsgLbl = new label(sortBtn->x+40,sortBtn->y+10,85,8);				// Whip up a label for the message.
+	if (markMsgLbl) {																		// If we got one..																
+		setMsg();																			// Set the message.
+		addObj(markMsgLbl);																// Add it to ourselves.
+	}																						
+}
+
+
+locChoiceDbox::~locChoiceDbox(void) { freeStr(&markMsg); }
+
+	
+void locChoiceDbox::setMsg(void) {
+
+	if (markMsgLbl) {
+		if (useMark) {
+			heapStr(&markMsg,"Nav mark.");
+		} else {
+			heapStr(&markMsg,"Current loc. ");
+		}
+		markMsgLbl->setValue(markMsg);
+	}
+}
+	
+			
+void locChoiceDbox::changeChoice(void) {
+
+	useMark = !useMark;
+	setMsg();
+}
+
+
+bool locChoiceDbox::getChoice(void) { return useMark; }
+
+
+void locChoiceDbox::handleCom(stdComs comID) {
+
+	if (comID==sortCmd) {
+		changeChoice();
+	} else {
+		alertObj::handleCom(comID);
+	}
+}
+
+
+// ***************************************************************************************
+// setLocationBtn - Click to set location choice from main screen.
+// ***************************************************************************************
+
+
+setLocationBtn::setLocationBtn(int xLoc,int yLoc,const char* path)
+	: iconButton(xLoc,yLoc,path,32),listener(),watchFieldAddOn() {
+	
+	ourDbox	= NULL;
+	ourAlert	= NULL;
+	useMark	= false;
+}
+	
+	
+setLocationBtn::~setLocationBtn(void) {  }
+	
+	
+void setLocationBtn::doAction(void) {
+ 
+  	savedEventSet = ourPanel->getEventSet();				// Shut down the panel's events.
+ 	if (ourNavigator->haveMark()) {							// We have a mark?
+		ourDbox = new locChoiceDbox(LOC_BTN_MSG,this);	// Fire up our dBox.
+	} else {															// Else, none selected.
+		ourAlert = new alertObj(NO_MARK_MSG,this,noteAlert);
+	}
+}
+
+
+void setLocationBtn::handleCom(stdComs comID) {
+
+	if (ourAlert) {
+		ourAlert = NULL;
+	} else if (ourDbox) {
+		switch(comID) {
+			case okCmd	:
+				useMark = ourDbox->getChoice();
+				if (useMark) {
+					setSource(waypoint);
+				} else {
+					setSource(sensors);
+				}
+				((anchWtch*)(ourPanel))->calculateItems();
+				ourDbox = NULL;
+			break;
+			case cancelCmd	:
+				ourDbox = NULL;
+			break;
+		}
+		ourPanel->setEventSet(savedEventSet);
+	}
+}
+
+
+	
+// ***************************************************************************************
+// setWatchBtn - Packes up the bits and fires off the anchor watch from the navigator.
+// ***************************************************************************************
+
+
+setWatchBtn::setWatchBtn(int xLoc,int yLoc,const char* path)
+	: iconButton(xLoc,yLoc,path,60),watchFieldAddOn() {  
+	
+	
+}
+	
+	
+setWatchBtn::~setWatchBtn(void) {  }
+
+
+void setWatchBtn::doAction(void) {
+
+	globalPos	anchorPos;
+	double		radius;
+	
+	if (((anchWtch*)ourPanel)->locationBtn->useMark) {						// We using our current nav mark?
+		ourNavigator->getMark(&anchorPos);										// Grab it and copy to local position.
+	} else {																				// Else, we're using current posotion
+		anchorPos = ourNavigator->getFix();										// Grab thata and copy to local.
+	}																						//
+	radius = ((anchWtch*)ourPanel)->totalRadiusFld->getNumValue();		// Grab our resultant radius.
+	ourNavigator->setAnchorWatch(&anchorPos,radius);						// Stuff 'em all in and start the anchor watch.
+	nextPanel = HOME_PANEL_ID;														// return to the home panel. Now in anchor mode.
+}
+
+
+
+
+// ***************************************************************************************
+// watchField - Base for the fields that hold values and can be overridden.
 // ***************************************************************************************
 
 
@@ -231,7 +330,6 @@ watchField::watchField(rect* inRect,valueType inType,const char* inMsg)
 	: valueField(inRect,inType,inMsg) {
 	
 	ourSource	= setByUser;	// Well, we need something in here.
-	ourFrame		= NULL;			// We don't dispose of this. The panel will do it.
 }
 	
 	
@@ -251,28 +349,27 @@ void watchField::doAction(void) {
 // new value, and the source to setByUser.
 void watchField::updateValue(const char* newValue) {
 		
-	outln(newValue);
-	if (((watchEditDbox*)ourDbox)->getReset()) {
-		switch(ourParamType) {
-			case depthParam	: setSource(sensors);		break;	
-			case scopeParam	: setSource(calcualated);	break;
-			case rodeParam		: setSource(calcualated);	break; 
-			case radiusParam	: setSource(calcualated);	break;
-			case marginParam	: setSource(settings);		break;
-			case swingParam	: setSource(calcualated);	break;
-			case noParam		: return;
-		}
-	} else {
-		valueField::updateValue(newValue);
-		setSource(setByUser);
-	}
-	((anchWtch*)ourPanel)->calculateItems();
+	if (((watchEditDbox*)ourDbox)->getReset()) {						// If this is a reset..
+		switch(ourParamType) {												// If our type is..
+			case depthParam	: setSource(sensors);		break;	// depth, it's sensors.
+			case scopeParam	: setSource(calcualated);	break;	// scope is calculated..
+			case rodeParam		: setSource(calcualated);	break;	// You get the picture..
+			case radiusParam	: setSource(calcualated);	break;	//
+			case marginParam	: setSource(settings);		break;	//
+			case swingParam	: setSource(calcualated);	break;	//
+			case noParam		: return;									// No param? Just give up. They done gone mad.
+		}																			//
+	} else {																		//
+		valueField::updateValue(newValue);								// Jam in the new value.
+		setSource(setByUser);												// Tell the world it's an override.
+	}																				//
+	((anchWtch*)ourPanel)->calculateItems();							// Do the calculation stuff.
 }
 
 
 
 // ***************************************************************************************
-// watchEditDbox
+// watchEditDbox - The dialog box that one sets or clears field defaults with.
 // ***************************************************************************************
 
 
@@ -309,12 +406,12 @@ bool 	watchEditDbox::getReset(void) { return resetVal; }
 
 
 // ***************************************************************************************
-// anchWtch
+// anchWtch - Our main panel that holds it all.
 // ***************************************************************************************
 
 
 anchWtch::anchWtch(int newAppID)
-	: panel(newAppID) { }
+	: panel(newAppID) {  }
 
 
 anchWtch::~anchWtch(void) {  }
@@ -407,23 +504,23 @@ void anchWtch::setup(void) {
 	setFilePath(LOC_BTN);
 	locationBtn = new setLocationBtn(LOC_BTN_X,LOC_BTN_Y,mFilePath);
 	if (locationBtn) {
+		locationBtn->setType(locParam);
+		frame.setRect(locationBtn);
+		frame.insetRect(-4);
+		locationFrame = new rectObj(&frame);
+		if (locationFrame) {
+			locationBtn->setFrame(locationFrame);
+			addObj(locationFrame);
+			frame.x = frame.x - 4;
+			frame.y = frame.y + 43;
+			frame.width = frame.width + 16;
+			itemlabel = new label(&frame,"Location");
+			if (itemlabel) {
+				itemlabel->setColors(&darkYellow);
+				addObj(itemlabel);
+			}
+		}
 		addObj(locationBtn);
-	}
-	frame.setRect(locationBtn);
-	frame.insetRect(-4);
-	frame.insetRect(4);
-	locationFrame = new rectObj(&frame);
-	if (locationFrame) {
-		locationFrame->setColor(&blue);
-		addObj(locationFrame);
-	}
-	frame.x = frame.x - 8;
-	frame.y = frame.y + 36;
-	frame.width = frame.width + 16;
-	itemlabel = new label(&frame,"Location");
-	if (itemlabel) {
-		itemlabel->setColors(&darkYellow);
-		addObj(itemlabel);
 	}
 	
 	setFilePath(WATCH_BTN);
@@ -488,6 +585,13 @@ void anchWtch::calculateItems(void) {
 	radiusFld->setValue(calcRad);
 	marginFld->setValue(localMargin);
 	totalRadiusFld->setValue(calcTotal);
+	
+	if (locationBtn->useMark) {
+		locationBtn->setSource(waypoint);
+	} else {
+		locationBtn->setSource(sensors);
+	}
+		
 }
 	
 	

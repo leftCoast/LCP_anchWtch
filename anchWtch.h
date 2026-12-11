@@ -7,55 +7,9 @@
 #include <dispTools.h>
 #include <navPrefs.h>
 
-// ***************************************************************************************
-// tinyLatLon
-// ***************************************************************************************
-
-
-class tinyLatLon :	public GPSLatLon {
-
-	public:
-				tinyLatLon(int inX,int inY);
-	virtual	~tinyLatLon(void);
-	
-	virtual	void	setup(void);
-};
-
-
 
 // ***************************************************************************************
-// setLocationBtn
-// ***************************************************************************************
-
-
-class setLocationBtn :	public iconButton {
-
-	public:
-				setLocationBtn(int xLoc,int yLoc,const char* path);
-	virtual	~setLocationBtn(void);
-	
-	virtual	void	doAction(void);
-};
-	
-	
-	
-// ***************************************************************************************
-// setWatchBtn
-// ***************************************************************************************
-
-
-class setWatchBtn :	public iconButton {
-
-	public:
-				setWatchBtn(int xLoc,int yLoc,const char* path);
-	virtual	~setWatchBtn(void);
-	
-	virtual	void	doAction(void);
-};
-
-
-// ***************************************************************************************
-// watchFieldAddOn
+// watchFieldAddOn - The bits that control source and colors for sourced data items. 
 // ***************************************************************************************
 
 
@@ -67,7 +21,8 @@ enum paramType {
 	rodeParam,
 	radiusParam,
 	marginParam,
-	swingParam
+	swingParam,
+	locParam
 };
 
 
@@ -104,9 +59,73 @@ class watchFieldAddOn {
 
 
 
-// **********************************************************************
-// watchField
-// **********************************************************************
+// ***************************************************************************************
+// locChoiceDbox - Holds the button that swaps the boolean of the choice.
+// ***************************************************************************************
+
+
+class locChoiceDbox :	public alertObj {
+	
+	public:
+				locChoiceDbox(const char* msg,listener* inListener);
+	virtual	~locChoiceDbox(void);
+		
+				void	setMsg(void);
+				void	changeChoice(void);
+				bool	getChoice(void);
+	virtual	void	handleCom(stdComs comID);
+	
+				bool		useMark;
+				char*		markMsg;
+				label*	markMsgLbl;
+};
+
+
+	
+// ***************************************************************************************
+// setLocationBtn - Click to set location choice from main screen.
+// ***************************************************************************************
+
+
+class setLocationBtn :	public iconButton,
+								public listener,
+								public watchFieldAddOn {
+
+	public:
+				setLocationBtn(int xLoc,int yLoc,const char* path);
+	virtual	~setLocationBtn(void);
+	
+	virtual	void				doAction(void);
+	virtual	void				handleCom(stdComs comID);
+	
+				eventSet			savedEventSet;
+				locChoiceDbox*	ourDbox;
+				alertObj*		ourAlert;
+				bool				useMark;
+};
+	
+	
+	
+// ***************************************************************************************
+// setWatchBtn - Packes up the bits and fires off the anchor watch from the navigator.
+// ***************************************************************************************
+
+
+class setWatchBtn :	public iconButton,
+							public watchFieldAddOn {
+
+	public:
+				setWatchBtn(int xLoc,int yLoc,const char* path);
+	virtual	~setWatchBtn(void);
+	
+	virtual	void	doAction(void);
+};
+
+
+
+// ***************************************************************************************
+// watchField - Base for the fields that hold values and can be overridden.
+// ***************************************************************************************
 
 
 class watchField :	public valueField,
@@ -119,14 +138,13 @@ class watchField :	public valueField,
 	virtual	void	doAction(void);
 	virtual	void	updateValue(const char* newValue);
 	
-				rectObj*	ourFrame;
 };
 
 
 
-// **********************************************************************
-// watchEditDbox
-// **********************************************************************
+// ***************************************************************************************
+// watchEditDbox - The dialog box that one sets or clears field defaults with.
+// ***************************************************************************************
 
 
 class watchEditDbox :	public valueEditDbox {
@@ -144,9 +162,10 @@ class watchEditDbox :	public valueEditDbox {
 
 
 
-// **********************************************************************
-// anchWtch
-// **********************************************************************
+// ***************************************************************************************
+// anchWtch - Our main panel that holds it all.
+// ***************************************************************************************
+
 
 
 class anchWtch :	public panel {
